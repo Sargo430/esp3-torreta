@@ -1,0 +1,169 @@
+<?xml version="1.0"?>
+<!--
+  Gemelo virtual de la cámara pan/tilt con 3 servos SG90.
+  Convención ROS (REP 103): x adelante, y izquierda, z arriba. Medidas en metros.
+
+  base_link ── pan_joint (z) ── pan_link ── tilt_joint (y) ── tilt_link ── camara_link
+      └─────── actuador_joint (-y) ── actuador_link   (tercer servo: brazo que se levanta)
+
+  Los ángulos llegan desde /joint_states (servos_node) a robot_state_publisher.
+  pan_joint  positivo = gira a la izquierda | tilt_joint positivo = baja la cámara
+  actuador_joint = ángulo del brazo respecto del reposo (positivo = sube)
+-->
+<robot name="camara_pantilt">
+
+  <material name="base"><color rgba="0.20 0.22 0.25 1"/></material>
+  <material name="servo"><color rgba="0.10 0.35 0.75 1"/></material>
+  <material name="soporte"><color rgba="0.85 0.85 0.82 1"/></material>
+  <material name="camara"><color rgba="0.08 0.08 0.08 1"/></material>
+  <material name="lente"><color rgba="0.25 0.45 0.65 1"/></material>
+  <material name="actuador"><color rgba="0.85 0.15 0.15 1"/></material>
+  <material name="pi"><color rgba="0.10 0.50 0.25 1"/></material>
+
+  <!-- ===================== BASE + servo pan + Raspberry ===================== -->
+  <link name="base_link">
+    <visual>  <!-- placa base -->
+      <origin xyz="0 0 0.005"/>
+      <geometry><box size="0.14 0.12 0.01"/></geometry>
+      <material name="base"/>
+    </visual>
+    <visual>  <!-- servo pan (SG90 vertical) -->
+      <origin xyz="0 0 0.0245"/>
+      <geometry><box size="0.023 0.0122 0.029"/></geometry>
+      <material name="servo"/>
+    </visual>
+    <visual>  <!-- Raspberry Pi 5 (referencia) -->
+      <origin xyz="-0.035 0.025 0.0125"/>
+      <geometry><box size="0.056 0.085 0.005"/></geometry>
+      <material name="pi"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.005"/>
+      <geometry><box size="0.14 0.12 0.01"/></geometry>
+    </collision>
+  </link>
+
+  <!-- ===================== PAN ===================== -->
+  <joint name="pan_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="pan_link"/>
+    <origin xyz="0 0 0.040"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.18" velocity="6.0"/>
+  </joint>
+
+  <link name="pan_link">
+    <visual>  <!-- bocina del servo -->
+      <origin xyz="0 0 0.001"/>
+      <geometry><cylinder radius="0.010" length="0.002"/></geometry>
+      <material name="soporte"/>
+    </visual>
+    <visual>  <!-- base del soporte en U -->
+      <origin xyz="0 0 0.0035"/>
+      <geometry><box size="0.030 0.050 0.003"/></geometry>
+      <material name="soporte"/>
+    </visual>
+    <visual>  <!-- lado izquierdo del soporte -->
+      <origin xyz="0 0.0235 0.020"/>
+      <geometry><box size="0.030 0.003 0.033"/></geometry>
+      <material name="soporte"/>
+    </visual>
+    <visual>  <!-- lado derecho del soporte -->
+      <origin xyz="0 -0.0235 0.020"/>
+      <geometry><box size="0.030 0.003 0.033"/></geometry>
+      <material name="soporte"/>
+    </visual>
+    <visual>  <!-- servo tilt (montado al costado) -->
+      <origin xyz="0 -0.031 0.030" rpy="1.5708 0 0"/>
+      <geometry><box size="0.023 0.029 0.0122"/></geometry>
+      <material name="servo"/>
+    </visual>
+  </link>
+
+  <!-- ===================== TILT ===================== -->
+  <joint name="tilt_joint" type="revolute">
+    <parent link="pan_link"/>
+    <child link="tilt_link"/>
+    <origin xyz="0 0 0.030"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.18" velocity="6.0"/>
+  </joint>
+
+  <link name="tilt_link">
+    <visual>  <!-- eje del tilt -->
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.004" length="0.044"/></geometry>
+      <material name="soporte"/>
+    </visual>
+    <visual>  <!-- plataforma de la cámara -->
+      <origin xyz="0.008 0 0.006"/>
+      <geometry><box size="0.030 0.040 0.003"/></geometry>
+      <material name="soporte"/>
+    </visual>
+  </link>
+
+  <!-- ===================== CÁMARA (webcam USB) ===================== -->
+  <joint name="camara_joint" type="fixed">
+    <parent link="tilt_link"/>
+    <child link="camara_link"/>
+    <origin xyz="0.020 0 0.022"/>
+  </joint>
+
+  <!-- camara_link: x = eje óptico (hacia donde mira), y izquierda, z arriba -->
+  <link name="camara_link">
+    <visual>  <!-- cuerpo de la webcam -->
+      <origin xyz="-0.012 0 0"/>
+      <geometry><box size="0.025 0.075 0.028"/></geometry>
+      <material name="camara"/>
+    </visual>
+    <visual>  <!-- lente -->
+      <origin xyz="0.002 0 0" rpy="0 1.5708 0"/>
+      <geometry><cylinder radius="0.008" length="0.006"/></geometry>
+      <material name="lente"/>
+    </visual>
+  </link>
+
+  <!-- ===================== TERCER SERVO: ACTUADOR ===================== -->
+  <!-- Servo acostado en la esquina delantera derecha de la base; su brazo
+       rojo apunta hacia adelante en reposo y se levanta al activarse. -->
+  <joint name="actuador_base_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="actuador_base"/>
+    <origin xyz="0.035 -0.040 0.010"/>
+  </joint>
+
+  <link name="actuador_base">
+    <visual>
+      <origin xyz="0 0 0.0115"/>
+      <geometry><box size="0.023 0.0122 0.023"/></geometry>
+      <material name="servo"/>
+    </visual>
+  </link>
+
+  <joint name="actuador_joint" type="revolute">
+    <parent link="actuador_base"/>
+    <child link="actuador_link"/>
+    <origin xyz="0.006 -0.008 0.017"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="0" upper="0.5236" effort="0.18" velocity="6.0"/>  <!-- act_min 90° .. act_max 120° (reposo = 90°) -->
+  </joint>
+
+  <link name="actuador_link">
+    <visual>  <!-- bocina -->
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.003"/></geometry>
+      <material name="soporte"/>
+    </visual>
+    <visual>  <!-- brazo -->
+      <origin xyz="0.025 -0.002 0"/>
+      <geometry><box size="0.050 0.003 0.006"/></geometry>
+      <material name="actuador"/>
+    </visual>
+    <visual>  <!-- punta -->
+      <origin xyz="0.050 -0.002 0"/>
+      <geometry><sphere radius="0.006"/></geometry>
+      <material name="actuador"/>
+    </visual>
+  </link>
+
+</robot>

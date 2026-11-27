@@ -1,0 +1,65 @@
+# Parámetros de todos los nodos (mismos nombres que config.py de la versión sin ROS).
+# Copia aquí los valores que te funcionaron en la Raspberry (FOV medido, zona muerta,
+# inversión del pan, etc.). Lo que no aparezca usa el valor por defecto de config.py.
+#
+# Cambiar uno al lanzar:   ros2 launch pantilt_ros pantilt.launch.py kalman:=true
+# Ver los actuales:        ros2 param dump /control
+/**:
+  ros__parameters:
+    # ---------- cámara ----------
+    fuente: "auto"                 # "auto" = primera webcam USB; o "/dev/video0", "video.mp4"
+    ancho: 640
+    alto: 480
+    webcam_fps: 30
+    webcam_buffers: 4              # con 1 buffer la Pi 5 quedaba en 6 fps; con 4, 12 fps
+    fov_h: 48.0                    # medido con medir_fov.py
+    fov_v: 36.0
+
+    # ---------- detector ----------
+    detector: "yolo"               # "yolo" o "haar"
+    modelo: "~/modelos/yolov11n-face_ncnn_model"
+    imgsz: 320
+    hilos_yolo: 3
+
+    # ---------- servos pan / tilt (PWM por hardware GPIO12 / GPIO13) ----------
+    servos: "auto"                 # "auto", "sysfs", "gpiozero" o "sim" (sin hardware)
+    pan_centro: 90.0
+    tilt_centro: 90.0
+    pan_min: 10.0
+    pan_max: 170.0
+    tilt_min: 45.0
+    tilt_max: 135.0
+    invertir_pan: true
+    invertir_tilt: false
+
+    # ---------- control ----------
+    zona_muerta_x: 20
+    zona_muerta_y: 20
+    histeresis: 2.0                # 20 px x 2.0 = 40 px = tolerancia de centrado
+    paso_min: 1.0
+    kp: 1.0
+    alfa_filtro: 0.3
+    retardo: 0.10
+    vel_seguir: 6.0
+    vel_max: 90.0
+    acel_max: 400.0
+    kalman: false                  # true = filtro de Kalman (bonificación)
+    tiempo_perdido: 1.2
+    velocidad_retorno: 60.0
+
+    # ---------- tercer servo: actuador (GPIO18, pin físico 12) ----------
+    act_backend: "lgpio"           # "lgpio", "gpiozero", "sysfs" o "sim"
+    act_pin: 18
+    act_reposo: 90.0               # centro (reposo)
+    act_activo: 120.0              # activado
+    act_min: 90.0                  # límites: el actuador nunca sale de 90°-120°
+    act_max: 120.0
+    act_modo: "mantener"           # "mantener" o "pulso"
+    act_tiempo_centrado: 1.0       # s centrado en el rostro antes de activar
+    act_tiempo_soltar: 0.5
+    act_tiempo_min: 1.0
+    act_duracion_pulso: 1.0
+
+    # ---------- registro ----------
+    carpeta_logs: "~/pantilt_logs"
+    fps_objetivo: 8.0

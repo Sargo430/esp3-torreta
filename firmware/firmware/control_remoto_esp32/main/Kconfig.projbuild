@@ -1,0 +1,62 @@
+menu "Control remoto pan/tilt"
+
+    config CR_NOMBRE_NODO
+        string "Nombre del nodo micro-ROS"
+        default "control_remoto"
+
+    config CR_ANG_MIN
+        int "Ángulo mínimo del actuador (grados)"
+        default 90
+        help
+            Debe coincidir con act_min de config/pantilt.yaml. La Raspberry
+            también recorta: aunque lo cambies aquí, el servo no sale de su rango.
+
+    config CR_ANG_MAX
+        int "Ángulo máximo del actuador (grados)"
+        default 120
+
+    config CR_PILA_ROS
+        int "Pila de la tarea micro-ROS (bytes)"
+        default 12000
+
+    menu "Pantalla y touch (cambiar si la imagen o el toque salen girados)"
+
+        config CR_PANTALLA_ESPEJO_X
+            bool "Pantalla: espejo en X"
+            default y
+
+        config CR_PANTALLA_ESPEJO_Y
+            bool "Pantalla: espejo en Y"
+            default n
+
+        config CR_PANTALLA_INTERCAMBIAR_XY
+            bool "Pantalla: intercambiar X e Y (girar 90°)"
+            default n
+
+        config CR_PANTALLA_BGR
+            bool "Pantalla: orden de colores BGR (si rojo y azul salen cambiados, cambia esto)"
+            default y
+
+        config CR_PANTALLA_INVERTIR
+            bool "Pantalla: invertir colores (los paneles IPS lo necesitan)"
+            default y
+
+        config CR_TOUCH_ESPEJO_X
+            bool "Touch: espejo en X"
+            default n
+
+        config CR_TOUCH_ESPEJO_Y
+            bool "Touch: espejo en Y"
+            default n
+
+        config CR_TOUCH_INTERCAMBIAR_XY
+            bool "Touch: intercambiar X e Y"
+            default n
+
+        config CR_TOUCH_LOG
+            bool "Mostrar en el monitor serie dónde se tocó (para ajustar el touch)"
+            default n
+
+    endmenu
+
+endmenu

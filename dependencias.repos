@@ -1,0 +1,7 @@
+# Paquetes de terceros que se compilan en el workspace.
+# Descargarlos:   cd ~/ros2_ws && vcs import src < dependencias.repos
+repositories:
+  vision_msgs:
+    type: git
+    url: https://github.com/ros-perception/vision_msgs.git
+    version: ros2

@@ -1,0 +1,55 @@
+# =====================================================================
+#  .gitignore - Cámara pan/tilt con ROS 2 (raíz del repo = ~/ros2_ws)
+# =====================================================================
+
+# ---------- colcon / ROS 2 (se generan al compilar) ----------
+build/
+install/
+log/
+
+# Dependencias externas: se descargan con  vcs import src < dependencias.repos
+src/vision_msgs/
+
+# Grabaciones de ros2 bag
+rosbag2_*/
+*.mcap
+*.db3
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+# entornos virtuales (por si se crean dentro del repo)
+venv/
+.venv/
+yolo_env/
+venv_pantilt/
+
+# ---------- Modelos YOLO (pesados; se generan con exportar_ncnn.py) ----------
+*.pt
+*.onnx
+*_ncnn_model/
+*.ncnn.bin
+*.ncnn.param
+
+# ---------- Registros de sesiones y respaldos ----------
+logs/
+pantilt_logs/
+*.bak
+
+# ---------- ESP-IDF (firmware del control remoto) ----------
+firmware/**/build/
+firmware/**/managed_components/
+firmware/**/sdkconfig
+firmware/**/sdkconfig.old
+# credenciales WiFi e IP de la Pi (NO subir); el repo trae sdkconfig.wifi.ejemplo
+firmware/**/sdkconfig.wifi
+
+# ---------- Editores y sistema operativo ----------
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+# Copia este archivo como  sdkconfig.wifi  y completa tus datos.
+# sdkconfig.wifi está en .gitignore: tu clave NO se sube al repositorio.
+# Si ya habías compilado, borra el archivo  sdkconfig  para que lo relea.
+CONFIG_ESP_WIFI_SSID="mi_wifi"
+CONFIG_ESP_WIFI_PASSWORD="mi_clave"
+# IP de la Raspberry Pi (en la Pi:  hostname -I)
+CONFIG_MICRO_ROS_AGENT_IP="192.168.1.50"
