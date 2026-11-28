@@ -9,10 +9,13 @@
 #include "esp_lvgl_port.h"
 #include "nvs_flash.h"
 
+#include "config_red.h"
+#include "consola.h"
 #include "estado.h"
 #include "interfaz.h"
 #include "pantalla.h"
 #include "ros.h"
+#include "wifi.h"
 
 void app_main(void)
 {
@@ -29,6 +32,9 @@ void app_main(void)
     interfaz_crear(disp);
     lvgl_port_unlock();
 
-    ros_iniciar();                                        /* WiFi + micro-ROS */
+    config_red_cargar();                                  /* WiFi e IP de la Pi (flash) */
+    consola_iniciar();                                    /* configurar por USB */
+    wifi_iniciar();
+    ros_iniciar();                                        /* micro-ROS */
     ESP_LOGI("main", "Control remoto listo");
 }

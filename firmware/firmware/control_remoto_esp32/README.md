@@ -9,14 +9,15 @@ ESP32-2424S012C (micro-ROS)                   Raspberry Pi 5 (ROS 2 Lyrical)
   touch ── /control_remoto/manual (Bool) ──┐
         ── /control_remoto/angulo (Float32)┤  micro_ros_agent (UDP 8888)
                                            └─▶ control_node: decide AUTO / MANUAL
-                                                 └─ /actuador/objetivo ─▶ servos_node ─▶ GPIO18 (90°-120°)
+                                                 └─ /actuador/objetivo ─▶ servos_node ─▶ GPIO18 (60°-120°)
   pantalla ◀── /actuador/modo, /actuador/angulo, /pantilt/estado ◀─┘          └─▶ /joint_states ─▶ RViz
 ```
 
 - **AUTO**: el actuador lo mueve el seguimiento (se activa con el rostro centrado).
-- **MANUAL**: manda el touch: el **arco** del borde elige el ángulo (90°-120°) y el
-  **botón central** alterna reposo ↔ activo.
-- La Raspberry **decide** quién manda, recorta siempre a 90°-120°, lo guarda en el
+- **MANUAL**: manda el touch: el **arco** del borde elige el ángulo (60°-120°, se
+  dibuja desde el reposo 90° arriba) y los botones **◀ 60** / **120 ▶** llevan el
+  actuador a ese lado; tocarlo otra vez lo vuelve al reposo (90°).
+- La Raspberry **decide** quién manda, recorta siempre a 60°-120°, lo guarda en el
   CSV (`modo_actuador`, `act_angulo`) y lo muestra en el gemelo.
 - **Seguridad**: si la ESP32 se apaga o pierde el WiFi, en 3 s (`remoto_timeout`)
   la Raspberry vuelve sola a AUTO. La ESP32 muestra "SIN WIFI" / "SIN AGENTE ROS"
@@ -30,7 +31,7 @@ ESP32-2424S012C (micro-ROS)                   Raspberry Pi 5 (ROS 2 Lyrical)
           ┌───────────────────┐
         ╱    [ AUTO/MANUAL ]    ╲        botón de modo
        │          104°           │       ángulo REAL del actuador
-  arco │      [  ACTIVAR  ]      │ arco  botón central (solo en MANUAL)
+  arco │   [< 60]  [120 >]       │ arco  actuar a un lado (otra vez = reposo 90°)
        │        SIGUIENDO        │       estado del seguimiento de rostros
         ╲       Pi: MANUAL      ╱        modo que aplica la Raspberry
           └───────────────────┘
@@ -38,28 +39,96 @@ ESP32-2424S012C (micro-ROS)                   Raspberry Pi 5 (ROS 2 Lyrical)
 
 ---
 
+## 0. Opción rápida: grabar el firmware ya compilado (Windows, sin compilar)
+
+`control_remoto_completo.bin` es este mismo firmware ya compilado. No trae ninguna
+red ni clave: el WiFi y la IP de la Pi se configuran **por USB** después de grabarlo.
+
+1. Conecta la placa por USB. En el *Administrador de dispositivos* → *Puertos (COM y LPT)*
+   aparece como **Dispositivo serie USB (COM5)** o similar.
+2. Abre la terminal de ESP-IDF (VS Code: `Ctrl+Shift+P` → **ESP-IDF: Open ESP-IDF Terminal**),
+   ve a la carpeta del `.bin` y graba:
+   ```
+   python -m esptool --chip esp32c3 -p COM5 -b 460800 write_flash 0x0 control_remoto_completo.bin
+   ```
+   Si no conecta: mantén **BOOT** apretado, conecta el USB, suelta BOOT y repite.
+3. Abre la consola de la placa (misma terminal):
+   ```
+   python -m serial.tools.miniterm COM5 115200
+   ```
+   y escribe (Enter después de cada línea):
+   ```
+   ssid NombreDeTuRed
+   clave TuClave
+   agente 192.168.1.50
+   ver
+   reiniciar
+   ```
+   `agente` es la IP de la Raspberry (`hostname -I` en la Pi). Para salir: `Ctrl+]`.
+   La configuración queda guardada en la placa; solo se repite si cambias de red.
+
+En la pantalla, con "SIN WIFI" se muestra la red configurada, y con "SIN AGENTE ROS"
+la IP de la Pi que está buscando. Luego sigue en la sección 4 (agente en la Raspberry).
+
 ## 1. Instalar ESP-IDF (en tu computador, una sola vez)
 
-Necesitas **ESP-IDF v5.4 o v5.5**. La forma más simple:
+> **Compila en Linux** (la Raspberry con Ubuntu sirve, o WSL2 en Windows). En Windows
+> nativo la compilación de micro-ROS falla: usa scripts de `sh` y mezcla rutas `D:/` y
+> `/d/` (error `micro_ros_dev/install/local_setup.sh: No such file or directory`).
+> Ver "Compilar en la Raspberry" más abajo.
 
-- **VS Code** + extensión **"ESP-IDF"** de Espressif → *Configure ESP-IDF Extension*
-  → *Express* → versión **v5.5.x**.
-- O por terminal (Linux):
-  ```bash
-  mkdir -p ~/esp && cd ~/esp
-  git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git
-  cd esp-idf && ./install.sh esp32c3
-  . ~/esp/esp-idf/export.sh          # en cada terminal nueva
-  ```
+Necesitas **ESP-IDF v5.5** (es con la que se probó este firmware).
 
-micro-ROS necesita además, **dentro del entorno de ESP-IDF** (después del `export.sh`):
+**VS Code (extensión "ESP-IDF" v2 o superior):** la instalación ahora la hace el
+*ESP-IDF Installation Manager* (EIM); el antiguo "Configure ESP-IDF Extension" ya no existe.
+
+1. `Ctrl+Shift+P` → **ESP-IDF: Open ESP-IDF Installation Manager** → instala
+   **v5.5.x** con el chip **ESP32-C3**.
+   - En Ubuntu, si VS Code está instalado con *snap*, la ventana del instalador no
+     abre: elige **Run EIM in Terminal**, o instala VS Code desde el `.deb` oficial.
+2. Reinicia VS Code y abre **esta carpeta** (`Archivo → Abrir carpeta →
+   control_remoto_esp32`), no la raíz del repo: los botones de compilar/grabar solo
+   aparecen con un proyecto ESP-IDF abierto.
+3. `Ctrl+Shift+P` → **ESP-IDF: Select Current ESP-IDF Version** → v5.5.
+4. `Ctrl+Shift+P` → **ESP-IDF: Set Espressif Device Target** → `esp32c3`.
+
+**Por terminal (Linux), sin VS Code:**
+```bash
+mkdir -p ~/esp && cd ~/esp
+git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32c3
+. ~/esp/esp-idf/export.sh          # en cada terminal nueva
+```
+
+**Dependencias de micro-ROS** (una vez), en el entorno de ESP-IDF: en VS Code,
+`Ctrl+Shift+P` → **ESP-IDF: Open ESP-IDF Terminal**; o en la terminal después del `export.sh`:
 
 ```bash
 pip install catkin_pkg colcon-common-extensions lark "empy==3.3.4"
 ```
 
-> No hagas `source /opt/ros/.../setup.bash` en la misma terminal: la compilación
-> de micro-ROS debe hacerse sin el ROS 2 del sistema cargado.
+> No hagas `source /opt/ros/.../setup.bash` en esa terminal: micro-ROS se compila
+> sin el ROS 2 del sistema cargado.
+
+En Linux, para poder grabar la placa: `sudo usermod -aG dialout $USER` y cierra sesión.
+
+### Compilar en la Raspberry (Ubuntu, arm64)
+
+En una terminal **limpia** (sin ROS ni el venv de YOLO cargados):
+
+```bash
+env -i HOME=$HOME TERM=$TERM PATH=/usr/local/bin:/usr/bin:/bin bash --norc
+sudo apt install git wget flex bison gperf python3-venv cmake ninja-build ccache \
+                 libffi-dev libssl-dev dfu-util libusb-1.0-0
+mkdir -p ~/esp && cd ~/esp
+git clone -b v5.5.6 --recursive --depth 1 --shallow-submodules https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32c3
+. ~/esp/esp-idf/export.sh
+pip install catkin_pkg colcon-common-extensions lark "empy==3.3.4"
+sudo usermod -aG dialout $USER          # una vez; luego cierra sesión
+```
+
+Cada vez que quieras compilar: terminal limpia (primera línea) y `. ~/esp/esp-idf/export.sh`.
 
 ## 2. Configurar WiFi e IP de la Raspberry
 
@@ -74,10 +143,17 @@ nano sdkconfig.wifi        # SSID, clave e IP de la Raspberry
 ```
 
 `sdkconfig.wifi` está en el `.gitignore`: tu clave no se sube al repositorio.
-También se puede cambiar después con `idf.py menuconfig` → *micro-ROS Settings*.
+También se puede cambiar después con `idf.py menuconfig` → *micro-ROS Settings*, o
+sin recompilar por la consola USB (`ssid`, `clave`, `agente`, ver la sección 0),
+que tiene prioridad sobre lo compilado.
 Si ya compilaste y cambias `sdkconfig.wifi`, borra el archivo `sdkconfig` para que lo relea.
 
 ## 3. Compilar y grabar
+
+En VS Code: botones de la barra inferior **Build**, **Flash** y **Monitor** (o el
+ícono de la llama, que hace los tres), eligiendo antes el puerto (ícono del enchufe).
+
+En la terminal de ESP-IDF:
 
 ```bash
 cd control_remoto_esp32

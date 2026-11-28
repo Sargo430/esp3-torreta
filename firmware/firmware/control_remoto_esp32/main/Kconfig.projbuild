@@ -6,7 +6,7 @@ menu "Control remoto pan/tilt"
 
     config CR_ANG_MIN
         int "Ángulo mínimo del actuador (grados)"
-        default 90
+        default 60
         help
             Debe coincidir con act_min de config/pantilt.yaml. La Raspberry
             también recorta: aunque lo cambies aquí, el servo no sale de su rango.
@@ -15,19 +15,26 @@ menu "Control remoto pan/tilt"
         int "Ángulo máximo del actuador (grados)"
         default 120
 
+    config CR_ANG_REPOSO
+        int "Ángulo de reposo del actuador (grados)"
+        default 90
+        help
+            Debe coincidir con act_reposo de config/pantilt.yaml.
+
     config CR_PILA_ROS
         int "Pila de la tarea micro-ROS (bytes)"
         default 12000
 
     menu "Pantalla y touch (cambiar si la imagen o el toque salen girados)"
+        # Valores probados en la ESP32-2424S012C: pantalla espejo Y; touch espejo X e Y
 
         config CR_PANTALLA_ESPEJO_X
             bool "Pantalla: espejo en X"
-            default y
+            default n
 
         config CR_PANTALLA_ESPEJO_Y
             bool "Pantalla: espejo en Y"
-            default n
+            default y
 
         config CR_PANTALLA_INTERCAMBIAR_XY
             bool "Pantalla: intercambiar X e Y (girar 90°)"
@@ -43,11 +50,11 @@ menu "Control remoto pan/tilt"
 
         config CR_TOUCH_ESPEJO_X
             bool "Touch: espejo en X"
-            default n
+            default y
 
         config CR_TOUCH_ESPEJO_Y
             bool "Touch: espejo en Y"
-            default n
+            default y
 
         config CR_TOUCH_INTERCAMBIAR_XY
             bool "Touch: intercambiar X e Y"

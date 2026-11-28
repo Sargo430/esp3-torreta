@@ -19,6 +19,7 @@ COLUMNAS = [
     "zm_x_px", "zm_y_px", "dentro_zm_x", "dentro_zm_y",
     "pan_grados", "tilt_grados", "pan_objetivo", "tilt_objetivo", "d_pan", "d_tilt",
     "actuador",   # solo en la versión ROS 2 (tercer servo); vacío en seguir_rostros.py
+    "act_angulo", "modo_actuador",   # ROS 2: ángulo pedido y AUTO / MANUAL (ESP32)
 ]
 
 

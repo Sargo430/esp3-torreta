@@ -27,8 +27,9 @@ formato, más la columna `actuador`.
 |---|---|---|---|
 | `camara` | lee la webcam (MJPG, 4 buffers, 640×480) | `/image_raw` | — |
 | `detector` | YOLO11n-face con el código base `detectar_rostros.py` | `/pantilt/detecciones`, `/pantilt/detector_ms` | `/image_raw` |
-| `control` | elige el objetivo, calcula el error, zona muerta, decide el actuador, guarda el CSV | `/pantilt/comando`, `/actuador/comando`, `/actuador/estado`, `/pantilt/error`, `/pantilt/estado`, `/pantilt/imagen`, `/pantilt/rostro` | `/pantilt/detecciones`, `/joint_states`, `/image_raw` |
-| `servos` | mueve pan/tilt (PWM por hardware) y el actuador | `/joint_states`, `/pantilt/angulos` | `/pantilt/comando`, `/actuador/comando` |
+| `control` | elige el objetivo, calcula el error, zona muerta, decide el actuador (AUTO/MANUAL), guarda el CSV | `/pantilt/comando`, `/actuador/objetivo`, `/actuador/modo`, `/actuador/estado`, `/pantilt/error`, `/pantilt/estado`, `/pantilt/imagen`, `/pantilt/rostro` | `/pantilt/detecciones`, `/joint_states`, `/image_raw`, `/control_remoto/manual`, `/control_remoto/angulo` |
+| `servos` | mueve pan/tilt (PWM por hardware) y el actuador | `/joint_states`, `/pantilt/angulos`, `/actuador/angulo` | `/pantilt/comando`, `/actuador/objetivo` |
+| `control_remoto` (ESP32, micro-ROS) | touch: AUTO/MANUAL y ángulo del actuador | `/control_remoto/manual`, `/control_remoto/angulo` | `/actuador/modo`, `/actuador/angulo`, `/pantilt/estado` |
 | `robot_state_publisher` | convierte los ángulos en la pose del modelo 3D | `/tf`, `/robot_description` | `/joint_states` |
 
 Servicio: `/pantilt/recentrar` (std_srvs/Trigger) suelta el objetivo y vuelve al centro.
@@ -52,7 +53,7 @@ GPIO18 queda libre porque el PWM por hardware usa GPIO12/13
 **Qué simula:** un actuador que se activa cuando la cámara está apuntando al
 objetivo (por ejemplo, un disparo de foto, una "torreta" o un saludo):
 
-- `act_modo: "mantener"` (por defecto): se activa (90° → 120°) cuando el rostro
+- `act_modo: "mantener"` (por defecto): se activa (90° → 120°, o hacia 60° si `act_activo: 60`) cuando el rostro
   lleva `act_tiempo_centrado` = 1 s centrado, y vuelve a reposo cuando el rostro
   sale del centro por más de 0.5 s o se pierde el objetivo.
 - `act_modo: "pulso"`: se activa 1 s una sola vez por cada vez que centra.
@@ -60,9 +61,27 @@ objetivo (por ejemplo, un disparo de foto, una "torreta" o un saludo):
 Usa lgpio (pulsos de 50 Hz por software) y corta el pulso después de moverse (no tiembla). Los ángulos y
 tiempos están en `config/pantilt.yaml`.
 
-**Límites del actuador:** centro (reposo) 90°, mínimo 90°, máximo 120°
-(`act_reposo`, `act_min`, `act_max`). Cualquier ángulo fuera de ese rango se
-recorta antes de mandarlo al servo, venga del control o de `calibrar`.
+**Límites del actuador:** reposo (centro) 90°, mínimo 60°, máximo 120°
+(`act_reposo`, `act_min`, `act_max`): puede actuar hacia los dos lados. En AUTO el
+seguimiento lo lleva a `act_activo` (120°; pon 60 para el otro lado). Cualquier
+ángulo fuera de 60°-120° se recorta antes de mandarlo al servo, venga del control,
+de la ESP32 o de `calibrar`.
+
+### Control remoto táctil ESP32 (bonificación micro-ROS)
+
+Una **ESP32-2424S012C** (pantalla redonda táctil) es un nodo de ROS 2 con
+micro-ROS: con el touch se pasa de **AUTO** (el actuador lo mueve el seguimiento)
+a **MANUAL** (lo mueve el arco táctil, 60°-120°, reposo 90°). La Raspberry decide quién manda,
+recorta el ángulo, lo registra en el CSV (`modo_actuador`, `act_angulo`) y vuelve
+sola a AUTO si la ESP32 deja de dar señales por `remoto_timeout` = 3 s.
+Firmware, agente y pasos: carpeta **`control_remoto_esp32`** (su README).
+
+```bash
+ros2 launch pantilt_ros pantilt.launch.py microros:=true     # + agente micro-ROS (UDP 8888)
+```
+
+El resumen del CSV agrega `modo_manual_veces`, `tiempo_modo_manual`,
+`comandos_manuales` y `control_remoto_perdido`.
 
 ---
 
@@ -159,7 +178,7 @@ ros2 run pantilt_ros calibrar                 # terminal 2: comandos
 
 Lee los valores de `~/ros2_ws/src/pantilt_ros/config/pantilt.yaml` y guarda ahí
 mismo; después de guardar: `cd ~/ros2_ws && python3 -m colcon build`.
-El actuador nunca sale de 90°-120°: `a 150` lo deja en 120°. Mientras calibras,
+El actuador nunca sale de 60°-120°: `a 150` lo deja en 120° y `a 30` en 60°. Mientras calibras,
 el gemelo en RViz se mueve igual que los servos, así se puede comprobar que
 giran hacia el mismo lado. Sin hardware:
 `ros2 run pantilt_ros calibrar --ros-args -p servos:=sim -p act_backend:=sim`.

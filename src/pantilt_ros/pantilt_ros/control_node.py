@@ -6,10 +6,13 @@ Suscribe:
   /joint_states         (sensor_msgs/JointState)        posición de los servos
   /image_raw            (sensor_msgs/Image)             para la imagen anotada y medir fps
   /pantilt/detector_ms  (std_msgs/Float32)
+  /control_remoto/manual (std_msgs/Bool)    ESP32: true = modo manual (también es su señal de vida)
+  /control_remoto/angulo (std_msgs/Float32) ESP32: ángulo pedido con el touch (60°-120°)
 Publica:
   /pantilt/comando      (std_msgs/Float64MultiArray)  [pan°, tilt°, vel] -> servos_node
-  /actuador/comando     (std_msgs/Bool)               -> servos_node (tercer servo)
-  /actuador/estado      (std_msgs/Bool)
+  /actuador/objetivo    (std_msgs/Float32)            ángulo del tercer servo -> servos_node
+  /actuador/estado      (std_msgs/Bool)               true = fuera del reposo
+  /actuador/modo        (std_msgs/String)             AUTO (seguimiento) o MANUAL (ESP32)
   /pantilt/error        (geometry_msgs/PointStamped)  x = ex, y = ey (px), z = 1 si centrado
   /pantilt/estado       (std_msgs/String)             ESPERANDO / SIGUIENDO / PERDIDO / RETORNANDO
   /pantilt/imagen       (sensor_msgs/Image)           imagen anotada (para RViz)
@@ -45,6 +48,7 @@ from pantilt_ros.parametros import cargar_config
 from pantilt_ros.servos_remotos import ServosRemotos
 import detectar_rostros as base
 from actuador import LogicaActuador
+from pantilt_ros.control_remoto import ArbitroActuador
 from controlador import ControladorPanTilt, Estado
 from objetivo import SelectorObjetivo
 from registro import Metricas, RegistroCSV, fila_csv
@@ -63,7 +67,8 @@ class NodoControl(Node):
             self.get_logger().warning(aviso)
 
         self.pub_cmd = self.create_publisher(Float64MultiArray, "pantilt/comando", 10)
-        self.pub_act = self.create_publisher(Bool, "actuador/comando", 10)
+        self.pub_act = self.create_publisher(Float32, "actuador/objetivo", 10)
+        self.pub_modo = self.create_publisher(String, "actuador/modo", 10)
         self.pub_act_estado = self.create_publisher(Bool, "actuador/estado", 10)
         self.pub_err = self.create_publisher(PointStamped, "pantilt/error", 10)
         self.pub_estado = self.create_publisher(String, "pantilt/estado", 10)
@@ -74,6 +79,11 @@ class NodoControl(Node):
         self.control = None                      # se crea al conocer el tamaño de la imagen
         self.selector = SelectorObjetivo(c.iou_min, c.distancia_max)
         self.logica_act = LogicaActuador(c)
+        self.arbitro = ArbitroActuador(c)
+        self.activo_auto = False
+        self._obj_publicado = None
+        self._t_pub_act = 0.0
+        self._eventos_act = []                   # MANUAL_ON/OFF... para la próxima fila del CSV
         self.registro = RegistroCSV(c.carpeta_logs)
         self.metricas = Metricas(c.fps_objetivo)
         self.get_logger().info(f"Registrando en {self.registro.ruta}")
@@ -95,6 +105,9 @@ class NodoControl(Node):
         self.create_subscription(Image, "image_raw", self.al_imagen, qos_profile_sensor_data)
         self.create_subscription(Float32, "pantilt/detector_ms", self.al_ms, 10)
         self.create_service(Trigger, "pantilt/recentrar", self.al_recentrar)
+        self.create_subscription(Bool, "control_remoto/manual", self.al_remoto_manual, 10)
+        self.create_subscription(Float32, "control_remoto/angulo", self.al_remoto_angulo, 10)
+        self.create_timer(0.1, self.actualizar_actuador)          # 10 Hz, aunque no haya cuadros
 
     # ------------------------------------------------------------ utilidades
     def _hora(self):
@@ -108,6 +121,32 @@ class NodoControl(Node):
         if self.t_img0 is None or self.n_img < 2:
             return None
         return (self.n_img - 1) / max(time.perf_counter() - self.t_img0, 1e-6)
+
+    # ------------------------------------------------------- tercer servo
+    def _t(self):
+        return time.perf_counter() - self.t0
+
+    def al_remoto_manual(self, msg):
+        self.arbitro.recibir_manual(msg.data, self._t())
+        self.actualizar_actuador()
+
+    def al_remoto_angulo(self, msg):
+        self.arbitro.recibir_angulo(msg.data, self._t())
+        self.actualizar_actuador()
+
+    def actualizar_actuador(self):
+        """Decide el ángulo (AUTO / MANUAL) y lo envía a servos_node. Devuelve el evento."""
+        t = self._t()
+        angulo, modo, evento = self.arbitro.decidir(self.activo_auto, t)
+        if evento:
+            self.get_logger().info(f"[{t:6.1f} s] {evento:<12} actuador {angulo:5.1f}°")
+            self._eventos_act.append(evento)
+        # se publica al cambiar y, además, 2 veces por segundo
+        if angulo != self._obj_publicado or t - self._t_pub_act >= 0.5:
+            self.pub_act.publish(Float32(data=float(angulo)))
+            self.pub_modo.publish(String(data=modo))
+            self._obj_publicado, self._t_pub_act = angulo, t
+        return evento
 
     # ------------------------------------------------------------ callbacks
     def al_ms(self, msg):
@@ -163,9 +202,14 @@ class NodoControl(Node):
             self.selector.liberar()
 
         # tercer servo
-        activo, ev_act = self.logica_act.actualizar(info, t)
-        if activo != self.actuador_on or self.n % 10 == 0:
-            self.pub_act.publish(Bool(data=activo))
+        self.activo_auto, ev_act = self.logica_act.actualizar(info, t)
+        self.actualizar_actuador()
+        if self.arbitro.modo != "AUTO":
+            ev_act = ""                         # en manual el seguimiento no mueve el actuador
+        ev_log = ev_act                          # los de modo ya se mostraron al ocurrir
+        ev_act = "+".join(e for e in [ev_act, *self._eventos_act] if e)
+        self._eventos_act.clear()
+        activo = self.arbitro.activo()
         self.actuador_on = activo
         self.pub_act_estado.publish(Bool(data=activo))
 
@@ -174,10 +218,12 @@ class NodoControl(Node):
         fila = fila_csv(t, self.n, dt, self.det_ms, (time.perf_counter() - t_inicio) * 1000,
                         info, rostros, objetivo, self.selector.id, c)
         fila["actuador"] = int(activo)
+        fila["act_angulo"] = self.arbitro.objetivo
+        fila["modo_actuador"] = self.arbitro.modo
         if ev_act:
             fila["evento"] = f"{fila['evento']}+{ev_act}" if fila["evento"] else ev_act
         self.registro.escribir(fila)
-        for ev in (info.evento, ev_act):
+        for ev in (info.evento, ev_log):
             if ev:
                 self.get_logger().info(f"[{t:6.1f} s] {ev:<12} pan {info.pan:5.1f}°  tilt {info.tilt:5.1f}°")
         if t - self._t_info >= 5.0 and objetivo is not None:
@@ -243,7 +289,7 @@ class NodoControl(Node):
     def cerrar(self):
         c = self.cfg
         try:
-            self.pub_act.publish(Bool(data=False))
+            self.pub_act.publish(Float32(data=float(self.arbitro.limitar(c.act_reposo))))
             self.servos.ir_a(c.pan_centro, c.tilt_centro, vel=c.velocidad_retorno)
         except Exception:
             pass
@@ -251,6 +297,8 @@ class NodoControl(Node):
         resumen = self.metricas.resumen(c.tol_centrado, self.fps_camara)
         resumen += [("activaciones_actuador", self.logica_act.activaciones, ""),
                     ("tiempo_actuador_activo", self.logica_act.t_total_activo, "s")]
+        self.arbitro.cerrar(self._t())
+        resumen += self.arbitro.resumen()
         self.registro.guardar_resumen(resumen, c)
         print("\n================ MÉTRICAS ================")
         for nombre, valor, unidad in resumen:

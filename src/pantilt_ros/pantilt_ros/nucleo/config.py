@@ -112,7 +112,7 @@ class Config:
     act_pwm_canal: int = 2          # canal del pwmchip si act_backend = "sysfs"
     act_reposo: float = 90.0        # centro = ángulo en reposo
     act_activo: float = 120.0       # ángulo del servo activado
-    act_min: float = 90.0           # límites del actuador: nunca se manda
+    act_min: float = 60.0           # límites del actuador: nunca se manda
     act_max: float = 120.0          # un ángulo fuera de [act_min, act_max]
     act_modo: str = "mantener"      # "mantener" (activo mientras siga centrado) o "pulso" (una vez por objetivo)
     act_tiempo_centrado: float = 1.0   # s centrado antes de activar
@@ -121,6 +121,7 @@ class Config:
     act_duracion_pulso: float = 1.0    # s activo en modo "pulso"
     act_vel: float = 300.0          # °/s del movimiento mostrado en el gemelo
     act_soltar: float = 0.6         # s después de moverse se corta el pulso (sin temblor)
+    remoto_timeout: float = 3.0     # s sin mensajes de la ESP32 -> vuelve a modo AUTO
 
     # ---------------------------------------------------------------- Registro
     carpeta_logs: str = "logs"

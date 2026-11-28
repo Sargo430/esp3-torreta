@@ -13,7 +13,7 @@ marcados en config/pantilt.yaml.
 No se puede usar al mismo tiempo que pantilt.launch.py (los dos usarían los
 mismos pines): cierra ese launch antes.
 
-El actuador SIEMPRE queda entre act_min y act_max (90°-120°): un ángulo fuera
+El actuador SIEMPRE queda entre act_min y act_max (60°-120°, reposo 90°): un ángulo fuera
 de ese rango se recorta.
 """
 import dataclasses

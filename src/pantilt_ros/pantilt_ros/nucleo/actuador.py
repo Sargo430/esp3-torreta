@@ -153,7 +153,7 @@ class ServoActuador:
         self._enviar(self.objetivo)
 
     def limitar(self, angulo):
-        """Recorta el ángulo a [act_min, act_max] (90°-120° por defecto)."""
+        """Recorta el ángulo a [act_min, act_max] (60°-120° por defecto)."""
         return min(max(float(angulo), self.cfg.act_min), self.cfg.act_max)
 
     def _pulso_us(self, angulo):

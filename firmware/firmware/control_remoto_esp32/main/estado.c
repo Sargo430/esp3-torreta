@@ -21,8 +21,8 @@ void estado_iniciar(void)
 {
     s_mutex = xSemaphoreCreateMutex();
     memset(&s_estado, 0, sizeof(s_estado));
-    s_estado.angulo_pedido = CONFIG_CR_ANG_MIN;
-    s_estado.angulo_real = CONFIG_CR_ANG_MIN;
+    s_estado.angulo_pedido = CONFIG_CR_ANG_REPOSO;
+    s_estado.angulo_real = CONFIG_CR_ANG_REPOSO;
     strcpy(s_estado.modo_pi, "?");
     strcpy(s_estado.seguimiento, "-");
 }

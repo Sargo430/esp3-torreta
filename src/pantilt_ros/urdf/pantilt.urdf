@@ -145,7 +145,7 @@
     <child link="actuador_link"/>
     <origin xyz="0.006 -0.008 0.017"/>
     <axis xyz="0 -1 0"/>
-    <limit lower="0" upper="0.5236" effort="0.18" velocity="6.0"/>  <!-- act_min 90° .. act_max 120° (reposo = 90°) -->
+    <limit lower="-0.5236" upper="0.5236" effort="0.18" velocity="6.0"/>  <!-- act_min 60° .. act_max 120° (reposo = 90°) -->
   </joint>
 
   <link name="actuador_link">

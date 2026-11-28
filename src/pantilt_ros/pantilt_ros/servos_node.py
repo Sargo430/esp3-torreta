@@ -3,11 +3,14 @@ Nodo servos: mueve los 3 servos y publica su estado para el gemelo virtual.
 
 Suscribe:
   /pantilt/comando    (std_msgs/Float64MultiArray)  [pan°, tilt°, vel°/s (0 = normal)]
-  /actuador/comando   (std_msgs/Bool)               true = activar el actuador
+  /actuador/objetivo  (std_msgs/Float32)            ángulo del actuador (lo decide control_node,
+                                                    en AUTO o en MANUAL desde la ESP32); 60°-120°
 Publica (50 Hz):
   /joint_states       (sensor_msgs/JointState)      pan_joint, tilt_joint, actuador_joint (rad)
                                                     -> robot_state_publisher -> RViz (gemelo)
   /pantilt/angulos    (std_msgs/Float64MultiArray)  [pan°, tilt°, actuador°, pan_obj°, tilt_obj°]
+Publica (10 Hz):
+  /actuador/angulo    (std_msgs/Float32)            ángulo actual del actuador (lo muestra la ESP32)
 
 Pan y tilt usan el movimiento suave de la versión sin ROS (servos.MovimientoSuave):
 PWM por hardware en GPIO12/13, velocidad y aceleración limitadas a 50 Hz.
@@ -24,7 +27,7 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool, Float64MultiArray
+from std_msgs.msg import Float32, Float64MultiArray
 
 from pantilt_ros import nucleo  # noqa: F401
 from pantilt_ros.conversiones import JOINTS, servo_a_joints
@@ -43,8 +46,10 @@ class NodoServos(Node):
         self.pub_js = self.create_publisher(JointState, "joint_states", 10)
         self.pub_ang = self.create_publisher(Float64MultiArray, "pantilt/angulos", 10)
         self.create_subscription(Float64MultiArray, "pantilt/comando", self.al_comando, 10)
-        self.create_subscription(Bool, "actuador/comando", self.al_actuador, 10)
+        self.pub_act = self.create_publisher(Float32, "actuador/angulo", 10)
+        self.create_subscription(Float32, "actuador/objetivo", self.al_actuador, 10)
         self.create_timer(0.02, self.publicar)
+        self.create_timer(0.1, self.publicar_actuador)
         self.t_ultimo_cmd = time.perf_counter()
 
     def al_comando(self, msg):
@@ -56,7 +61,10 @@ class NodoServos(Node):
         self.t_ultimo_cmd = time.perf_counter()
 
     def al_actuador(self, msg):
-        self.act.activar(bool(msg.data))
+        self.act.ir_a(msg.data)          # ServoActuador recorta a [act_min, act_max]
+
+    def publicar_actuador(self):
+        self.pub_act.publish(Float32(data=float(self.act.posicion())))
 
     def publicar(self):
         pan, tilt = self.mov.posicion()

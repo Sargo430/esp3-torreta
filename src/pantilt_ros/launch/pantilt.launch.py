@@ -3,6 +3,7 @@ Lanza todo el sistema + el gemelo virtual en RViz.
 
   ros2 launch pantilt_ros pantilt.launch.py
   ros2 launch pantilt_ros pantilt.launch.py rviz:=false            # sin gemelo (más fps)
+  ros2 launch pantilt_ros pantilt.launch.py microros:=true          # + agente para la ESP32
   ros2 launch pantilt_ros pantilt.launch.py kalman:=true           # bonificación Kalman
   ros2 launch pantilt_ros pantilt.launch.py detector:=haar         # bonificación Haar
   ros2 launch pantilt_ros pantilt.launch.py servos:=sim act_backend:=sim fuente:=video.mp4
@@ -66,6 +67,11 @@ def _nodos(context):
         Node(package=PAQUETE, executable="control", parameters=params, output="screen",
              emulate_tty=True),
     ]
+    if LaunchConfiguration("microros").perform(context).lower() == "true":
+        # puente con el control remoto ESP32 (micro-ROS por WiFi, UDP)
+        puerto = LaunchConfiguration("microros_puerto").perform(context)
+        nodos.append(Node(package="micro_ros_agent", executable="micro_ros_agent", output="screen",
+                          arguments=["udp4", "--port", puerto]))
     if LaunchConfiguration("rviz").perform(context).lower() == "true":
         nodos.append(Node(package="rviz2", executable="rviz2", output="log",
                           arguments=["-d", os.path.join(share, "rviz", "gemelo.rviz")]))
@@ -75,6 +81,10 @@ def _nodos(context):
 def generate_launch_description():
     args = [DeclareLaunchArgument("config", default_value="",
                                   description="YAML de parámetros (vacío = config/pantilt.yaml)"),
+            DeclareLaunchArgument("microros", default_value="false",
+                                  description="lanzar el agente micro-ROS (control remoto ESP32)"),
+            DeclareLaunchArgument("microros_puerto", default_value="8888",
+                                  description="puerto UDP del agente micro-ROS"),
             DeclareLaunchArgument("rviz", default_value="true",
                                   description="abrir el gemelo virtual en RViz")]
     args += [DeclareLaunchArgument(a, default_value="", description=d) for a, d in ARGUMENTOS.items()]

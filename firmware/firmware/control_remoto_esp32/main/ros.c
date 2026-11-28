@@ -1,5 +1,6 @@
 /*
  * Nodo micro-ROS "control_remoto" (por WiFi, UDP al agente de la Raspberry).
+ * El WiFi lo conecta wifi.c; la IP del agente viene de config_red (flash).
  *
  * Publica (2 veces por segundo y apenas cambia algo en el touch):
  *   /control_remoto/manual   std_msgs/Bool     true = el usuario eligió MANUAL
@@ -33,9 +34,9 @@
 #include <std_msgs/msg/bool.h>
 #include <std_msgs/msg/float32.h>
 #include <std_msgs/msg/string.h>
-#include <uros_network_interfaces.h>
-
+#include "config_red.h"
 #include "estado.h"
+#include "wifi.h"
 
 static const char *TAG = "ros";
 
@@ -51,7 +52,8 @@ static rcl_subscription_t s_sub_modo, s_sub_angulo, s_sub_estado;
 static rcl_timer_t s_timer;
 static rclc_executor_t s_executor;
 static rcl_allocator_t s_alloc;
-static bool s_soporte_ok;          /* rclc_support iniciado (hay algo que destruir) */
+static bool s_soporte_ok;
+static config_red_t s_red;           /* IP y puerto del agente (de la flash) */          /* rclc_support iniciado (hay algo que destruir) */
 
 /* mensajes */
 static std_msgs__msg__Bool s_msg_manual;
@@ -128,7 +130,7 @@ static bool crear_entidades(void)
     rcl_init_options_t opciones = rcl_get_zero_initialized_init_options();
     if (!OK(rcl_init_options_init(&opciones, s_alloc))) return false;
     rmw_init_options_t *rmw_op = rcl_init_options_get_rmw_init_options(&opciones);
-    if (!OK(rmw_uros_options_set_udp_address(CONFIG_MICRO_ROS_AGENT_IP, CONFIG_MICRO_ROS_AGENT_PORT, rmw_op)))
+    if (!OK(rmw_uros_options_set_udp_address(s_red.agente_ip, s_red.agente_puerto, rmw_op)))
         return false;
     if (!OK(rclc_support_init_with_options(&s_support, 0, NULL, &opciones, &s_alloc))) {
         IGNORAR(rcl_init_options_fini(&opciones));
@@ -196,7 +198,7 @@ static bool agente_responde(int timeout_ms, int intentos)
     rcl_allocator_t a = rcl_get_default_allocator();
     if (!OK(rcl_init_options_init(&op, a))) return false;
     rmw_init_options_t *rmw_op = rcl_init_options_get_rmw_init_options(&op);
-    bool ok = OK(rmw_uros_options_set_udp_address(CONFIG_MICRO_ROS_AGENT_IP, CONFIG_MICRO_ROS_AGENT_PORT, rmw_op)) &&
+    bool ok = OK(rmw_uros_options_set_udp_address(s_red.agente_ip, s_red.agente_puerto, rmw_op)) &&
               rmw_uros_ping_agent_options(timeout_ms, intentos, rmw_op) == RMW_RET_OK;
     IGNORAR(rcl_init_options_fini(&op));
     return ok;
@@ -210,11 +212,14 @@ static void tarea_ros(void *arg)
 
     for (;;) {
         if (fase == ESPERANDO_AGENTE) {
+            if (!wifi_esperar(1000)) {                  /* sin WiFi: esperar */
+                estado_conexion(false, false);
+                continue;
+            }
             estado_conexion(true, false);
             if (agente_responde(200, 2)) {
                 if (crear_entidades()) {
-                    ESP_LOGI(TAG, "Conectado al agente %s:%s", CONFIG_MICRO_ROS_AGENT_IP,
-                             CONFIG_MICRO_ROS_AGENT_PORT);
+                    ESP_LOGI(TAG, "Conectado al agente %s:%s", s_red.agente_ip, s_red.agente_puerto);
                     estado_conexion(true, true);
                     publicar();
                     fase = CONECTADO;
@@ -241,7 +246,7 @@ static void tarea_ros(void *arg)
             if (rmw_uros_ping_agent(100, 3) != RMW_RET_OK) {
                 ESP_LOGW(TAG, "Se perdió el agente: reconectando");
                 destruir_entidades();
-                estado_conexion(true, false);
+                estado_conexion(wifi_conectado(), false);
                 fase = ESPERANDO_AGENTE;
                 continue;
             }
@@ -252,8 +257,7 @@ static void tarea_ros(void *arg)
 
 void ros_iniciar(void)
 {
+    s_red = config_red();
     estado_conexion(false, false);
-    ESP_ERROR_CHECK(uros_network_interface_initialize());   /* espera el WiFi */
-    estado_conexion(true, false);
     xTaskCreate(tarea_ros, "micro_ros", CONFIG_CR_PILA_ROS, NULL, 5, NULL);
 }

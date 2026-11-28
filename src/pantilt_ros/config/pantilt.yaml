@@ -51,14 +51,17 @@
     act_backend: "lgpio"           # "lgpio", "gpiozero", "sysfs" o "sim"
     act_pin: 18
     act_reposo: 90.0               # centro (reposo)
-    act_activo: 120.0              # activado
-    act_min: 90.0                  # límites: el actuador nunca sale de 90°-120°
+    act_activo: 120.0              # al activarse en AUTO (60.0 = hacia el otro lado)
+    act_min: 60.0                  # límites: el actuador nunca sale de 60°-120°
     act_max: 120.0
     act_modo: "mantener"           # "mantener" o "pulso"
     act_tiempo_centrado: 1.0       # s centrado en el rostro antes de activar
     act_tiempo_soltar: 0.5
     act_tiempo_min: 1.0
     act_duracion_pulso: 1.0
+
+    # ---------- control remoto ESP32 (micro-ROS) ----------
+    remoto_timeout: 3.0            # s sin señal de la ESP32 -> vuelve a AUTO
 
     # ---------- registro ----------
     carpeta_logs: "~/pantilt_logs"
