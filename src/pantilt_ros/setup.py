@@ -14,6 +14,7 @@ setup(
         (f"share/{PAQUETE}", ["package.xml"]),
         (f"share/{PAQUETE}/launch", glob("launch/*.launch.py")),
         (f"share/{PAQUETE}/urdf", glob("urdf/*.urdf")),
+        (f"share/{PAQUETE}/meshes", glob("meshes/*.stl")),
         (f"share/{PAQUETE}/rviz", glob("rviz/*.rviz")),
         (f"share/{PAQUETE}/config", glob("config/*.yaml")),
         (f"share/{PAQUETE}/scripts", glob("scripts/*")),

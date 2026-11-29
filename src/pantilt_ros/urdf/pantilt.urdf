@@ -1,167 +1,135 @@
 <?xml version="1.0"?>
 <!--
-  Gemelo virtual de la cámara pan/tilt con 3 servos SG90.
+  Gemelo virtual con las piezas 3D impresas (meshes/*.stl, en mm -> escala 0.001).
   Convención ROS (REP 103): x adelante, y izquierda, z arriba. Medidas en metros.
+  Las piezas se giran 180° (rpy z = pi) porque en el CAD la cámara mira hacia -X.
 
-  base_link ── pan_joint (z) ── pan_link ── tilt_joint (y) ── tilt_link ── camara_link
-      └─────── actuador_joint (-y) ── actuador_link   (tercer servo: brazo que se levanta)
+  base_link ── pan_joint (z) ── pan_link ── tilt_joint (y) ── tilt_link ──┬── camara_link
+     base.stl                     tilt.stl                stand_camara.stl  └── actuador_joint (x) ── actuador_link (barra)
 
-  Los ángulos llegan desde /joint_states (servos_node) a robot_state_publisher.
-  pan_joint  positivo = gira a la izquierda | tilt_joint positivo = baja la cámara
-  actuador_joint = ángulo del brazo respecto del reposo (positivo = sube)
+  Los servos SG90 y la barra del actuador se dibujan como cajas (no hay STL de ellos).
+  Generado por scripts/generar_urdf.py: para ajustar una posición, cambia las medidas ahí.
 -->
 <robot name="camara_pantilt">
 
-  <material name="base"><color rgba="0.20 0.22 0.25 1"/></material>
+  <material name="pieza"><color rgba="0.92 0.92 0.90 1"/></material>
   <material name="servo"><color rgba="0.10 0.35 0.75 1"/></material>
-  <material name="soporte"><color rgba="0.85 0.85 0.82 1"/></material>
   <material name="camara"><color rgba="0.08 0.08 0.08 1"/></material>
   <material name="lente"><color rgba="0.25 0.45 0.65 1"/></material>
   <material name="actuador"><color rgba="0.85 0.15 0.15 1"/></material>
-  <material name="pi"><color rgba="0.10 0.50 0.25 1"/></material>
 
-  <!-- ===================== BASE + servo pan + Raspberry ===================== -->
+  <!-- ===================== BASE (base.stl) + servo pan ===================== -->
   <link name="base_link">
-    <visual>  <!-- placa base -->
-      <origin xyz="0 0 0.005"/>
-      <geometry><box size="0.14 0.12 0.01"/></geometry>
-      <material name="base"/>
+    <visual>
+      <origin xyz="-0.00670 -0.02140 0.01810" rpy="0 0 3.14159"/>
+      <geometry><mesh filename="package://pantilt_ros/meshes/base.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="pieza"/>
     </visual>
-    <visual>  <!-- servo pan (SG90 vertical) -->
-      <origin xyz="0 0 0.0245"/>
-      <geometry><box size="0.023 0.0122 0.029"/></geometry>
+    <visual>  <!-- servo pan (SG90) -->
+      <origin xyz="0.00550 -0.00000 0.01635"/>
+      <geometry><box size="0.0228 0.0122 0.0227"/></geometry>
       <material name="servo"/>
     </visual>
-    <visual>  <!-- Raspberry Pi 5 (referencia) -->
-      <origin xyz="-0.035 0.025 0.0125"/>
-      <geometry><box size="0.056 0.085 0.005"/></geometry>
-      <material name="pi"/>
+    <visual>  <!-- eje del servo pan -->
+      <origin xyz="0 0 0.03190"/>
+      <geometry><cylinder radius="0.0025" length="0.00840"/></geometry>
+      <material name="pieza"/>
     </visual>
-    <collision>
-      <origin xyz="0 0 0.005"/>
-      <geometry><box size="0.14 0.12 0.01"/></geometry>
-    </collision>
   </link>
 
-  <!-- ===================== PAN ===================== -->
   <joint name="pan_joint" type="revolute">
     <parent link="base_link"/>
     <child link="pan_link"/>
-    <origin xyz="0 0 0.040"/>
+    <origin xyz="-0.00000 -0.00000 0.03610"/>
     <axis xyz="0 0 1"/>
     <limit lower="-1.5708" upper="1.5708" effort="0.18" velocity="6.0"/>
   </joint>
 
+  <!-- ===================== SOPORTE TILT (tilt.stl) + servo tilt ===================== -->
   <link name="pan_link">
-    <visual>  <!-- bocina del servo -->
-      <origin xyz="0 0 0.001"/>
-      <geometry><cylinder radius="0.010" length="0.002"/></geometry>
-      <material name="soporte"/>
+    <visual>
+      <origin xyz="-0.00899 -0.01200 0.04865" rpy="0 0 3.14159"/>
+      <geometry><mesh filename="package://pantilt_ros/meshes/tilt.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="pieza"/>
     </visual>
-    <visual>  <!-- base del soporte en U -->
-      <origin xyz="0 0 0.0035"/>
-      <geometry><box size="0.030 0.050 0.003"/></geometry>
-      <material name="soporte"/>
-    </visual>
-    <visual>  <!-- lado izquierdo del soporte -->
-      <origin xyz="0 0.0235 0.020"/>
-      <geometry><box size="0.030 0.003 0.033"/></geometry>
-      <material name="soporte"/>
-    </visual>
-    <visual>  <!-- lado derecho del soporte -->
-      <origin xyz="0 -0.0235 0.020"/>
-      <geometry><box size="0.030 0.003 0.033"/></geometry>
-      <material name="soporte"/>
-    </visual>
-    <visual>  <!-- servo tilt (montado al costado) -->
-      <origin xyz="0 -0.031 0.030" rpy="1.5708 0 0"/>
-      <geometry><box size="0.023 0.029 0.0122"/></geometry>
+    <visual>  <!-- servo tilt (SG90 horizontal, eje a lo largo de y) -->
+      <origin xyz="0.00001 0.02615 0.01605"/>
+      <geometry><box size="0.0228 0.0227 0.0122"/></geometry>
       <material name="servo"/>
     </visual>
   </link>
 
-  <!-- ===================== TILT ===================== -->
   <joint name="tilt_joint" type="revolute">
     <parent link="pan_link"/>
     <child link="tilt_link"/>
-    <origin xyz="0 0 0.030"/>
+    <origin xyz="-0.00529 -0.00000 0.01605"/>
     <axis xyz="0 1 0"/>
     <limit lower="-1.5708" upper="1.5708" effort="0.18" velocity="6.0"/>
   </joint>
 
+  <!-- ===================== STAND DE LA CÁMARA (stand_camara.stl) + servo actuador ===================== -->
   <link name="tilt_link">
-    <visual>  <!-- eje del tilt -->
-      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
-      <geometry><cylinder radius="0.004" length="0.044"/></geometry>
-      <material name="soporte"/>
-    </visual>
-    <visual>  <!-- plataforma de la cámara -->
-      <origin xyz="0.008 0 0.006"/>
-      <geometry><box size="0.030 0.040 0.003"/></geometry>
-      <material name="soporte"/>
-    </visual>
-  </link>
-
-  <!-- ===================== CÁMARA (webcam USB) ===================== -->
-  <joint name="camara_joint" type="fixed">
-    <parent link="tilt_link"/>
-    <child link="camara_link"/>
-    <origin xyz="0.020 0 0.022"/>
-  </joint>
-
-  <!-- camara_link: x = eje óptico (hacia donde mira), y izquierda, z arriba -->
-  <link name="camara_link">
-    <visual>  <!-- cuerpo de la webcam -->
-      <origin xyz="-0.012 0 0"/>
-      <geometry><box size="0.025 0.075 0.028"/></geometry>
-      <material name="camara"/>
-    </visual>
-    <visual>  <!-- lente -->
-      <origin xyz="0.002 0 0" rpy="0 1.5708 0"/>
-      <geometry><cylinder radius="0.008" length="0.006"/></geometry>
-      <material name="lente"/>
-    </visual>
-  </link>
-
-  <!-- ===================== TERCER SERVO: ACTUADOR ===================== -->
-  <!-- Servo acostado en la esquina delantera derecha de la base; su brazo
-       rojo apunta hacia adelante en reposo y se levanta al activarse. -->
-  <joint name="actuador_base_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="actuador_base"/>
-    <origin xyz="0.035 -0.040 0.010"/>
-  </joint>
-
-  <link name="actuador_base">
     <visual>
-      <origin xyz="0 0 0.0115"/>
-      <geometry><box size="0.023 0.0122 0.023"/></geometry>
+      <origin xyz="-0.04092 0.02914 0.09762" rpy="0 0 3.14159"/>
+      <geometry><mesh filename="package://pantilt_ros/meshes/stand_camara.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="pieza"/>
+    </visual>
+    <visual>  <!-- servo actuador (SG90 vertical en el bolsillo de atrás, eje abajo, apuntando a la cámara) -->
+      <origin xyz="-0.02727 -0.00000 0.02776"/>
+      <geometry><box size="0.0227 0.0122 0.0228"/></geometry>
+      <material name="servo"/>
+    </visual>
+    <visual>  <!-- pestañas del servo actuador -->
+      <origin xyz="-0.02147 -0.00000 0.02776"/>
+      <geometry><box size="0.0025 0.0122 0.0322"/></geometry>
+      <material name="servo"/>
+    </visual>
+    <visual>  <!-- torre de engranajes que pasa por el agujero de la pared -->
+      <origin xyz="-0.01342 -0.00000 0.02248" rpy="0 1.5708 0"/>
+      <geometry><cylinder radius="0.0058" length="0.005"/></geometry>
       <material name="servo"/>
     </visual>
   </link>
 
+  <!-- ===================== CÁMARA (webcam sobre la aleta) ===================== -->
+  <joint name="camara_joint" type="fixed">
+    <parent link="tilt_link"/>
+    <child link="camara_link"/>
+    <origin xyz="0.02408 -0.00000 0.05502"/>
+  </joint>
+
+  <!-- camara_link: x = eje óptico (hacia donde mira), y izquierda, z arriba -->
+  <link name="camara_link">
+    <visual>
+      <origin xyz="-0.013 0 0"/>
+      <geometry><box size="0.026 0.075 0.028"/></geometry>
+      <material name="camara"/>
+    </visual>
+    <visual>
+      <origin xyz="0.001 0 0" rpy="0 1.5708 0"/>
+      <geometry><cylinder radius="0.008" length="0.004"/></geometry>
+      <material name="lente"/>
+    </visual>
+  </link>
+
+  <!-- ===================== ACTUADOR (barra horizontal) ===================== -->
   <joint name="actuador_joint" type="revolute">
-    <parent link="actuador_base"/>
+    <parent link="tilt_link"/>
     <child link="actuador_link"/>
-    <origin xyz="0.006 -0.008 0.017"/>
-    <axis xyz="0 -1 0"/>
-    <limit lower="-0.5236" upper="0.5236" effort="0.18" velocity="6.0"/>  <!-- act_min 60° .. act_max 120° (reposo = 90°) -->
+    <origin xyz="-0.00992 -0.00000 0.02248"/>
+    <axis xyz="1 0 0"/>  <!-- eje del servo apuntando hacia la cámara -->
+    <limit lower="-0.5236" upper="0.5236" effort="0.18" velocity="6.0"/>  <!-- 60°..120° (reposo 90°) -->
   </joint>
 
   <link name="actuador_link">
     <visual>  <!-- bocina -->
-      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
-      <geometry><cylinder radius="0.006" length="0.003"/></geometry>
-      <material name="soporte"/>
+      <origin xyz="0 0 0" rpy="0 1.5708 0"/>
+      <geometry><cylinder radius="0.0035" length="0.003"/></geometry>
+      <material name="pieza"/>
     </visual>
-    <visual>  <!-- brazo -->
-      <origin xyz="0.025 -0.002 0"/>
-      <geometry><box size="0.050 0.003 0.006"/></geometry>
-      <material name="actuador"/>
-    </visual>
-    <visual>  <!-- punta -->
-      <origin xyz="0.050 -0.002 0"/>
-      <geometry><sphere radius="0.006"/></geometry>
+    <visual>  <!-- barra horizontal, enganchada al centro -->
+      <origin xyz="0.0025 0 0"/>
+      <geometry><box size="0.003 0.0350 0.006"/></geometry>
       <material name="actuador"/>
     </visual>
   </link>

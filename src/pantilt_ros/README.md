@@ -219,10 +219,17 @@ mostrar el sistema funcionando cuando no hay Raspberry o servos a mano (con
 
 ### El gemelo virtual en RViz
 
+El modelo usa las **piezas impresas** (`meshes/base.stl`, `tilt.stl`, `stand_camara.stl`);
+los SG90, la webcam y la barra del actuador se dibujan como cajas. El servo actuador va en
+el bolsillo de atrás del stand, con el eje abajo apuntando hacia la cámara, y la barra
+horizontal está enganchada por el centro (largo en `BARRA_LARGO`, 35 mm). Las posiciones de los
+ejes están en `scripts/generar_urdf.py` (en mm, medidas sobre los STL): si algo no calza,
+cambia la medida ahí, ejecuta `python3 scripts/generar_urdf.py` y vuelve a compilar.
+
 - **Modelo 3D** de la torreta (base, servo pan, soporte en U, servo tilt,
-  webcam y el servo actuador con su brazo rojo). Se mueve con los ángulos de
+  webcam y el servo actuador con su barra roja). Se mueve con los ángulos de
   `/joint_states`, que publica el nodo `servos` 50 veces por segundo.
-- **Brazo rojo**: el actuador; se levanta cuando se activa.
+- **Barra roja**: el actuador; horizontal en reposo (90°), gira sobre su centro hasta 60° o 120°.
 - **Flecha**: dirección desde la cámara hacia el rostro seguido (verde =
   centrado, naranja = corrigiendo). Desaparece si no hay objetivo.
 - **Panel "Camara (anotada)"**: la imagen con los rostros, el objetivo, la
